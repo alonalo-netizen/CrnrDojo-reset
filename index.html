@@ -167,28 +167,17 @@
     var client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     async function init() {
-      var params     = new URLSearchParams(window.location.search);
-      var tokenHash  = params.get('token_hash');
-      var type       = params.get('type');
+      var searchParams = new URLSearchParams(window.location.search);
+      var token_hash = searchParams.get('token_hash');
+      var type = searchParams.get('type');
 
-      // Also support legacy ?code= param (PKCE flow)
-      var code = params.get('code');
-
-      if (tokenHash && type === 'recovery') {
-        // Standard Supabase recovery flow using token_hash
-        var result = await client.auth.verifyOtp({
-          token_hash: tokenHash,
+      if (token_hash && type === 'recovery') {
+        var r = await client.auth.verifyOtp({
+          token_hash: token_hash,
           type: 'recovery',
         });
-        if (result.error) {
-          show('invalid-view');
-        } else {
-          show('form-view');
-        }
-      } else if (code) {
-        // PKCE code flow fallback
-        var result = await client.auth.exchangeCodeForSession(code);
-        if (result.error) {
+        if (r.error) {
+          console.error('verifyOtp error:', r.error.message);
           show('invalid-view');
         } else {
           show('form-view');

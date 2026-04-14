@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nytt passord – Crnr Dojo</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f0f;
+      color: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: #1a1a1a;
+      border-radius: 16px;
+      padding: 40px 32px;
+      max-width: 420px;
+      width: 100%;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #999;
+      font-size: 15px;
+      margin-bottom: 28px;
+      line-height: 1.5;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      color: #f5f5f5;
+      font-size: 16px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    input:focus {
+      border-color: #ff4c00;
+    }
+    button {
+      width: 100%;
+      background: #ff4c00;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 16px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .error {
+      background: rgba(220, 50, 50, 0.1);
+      border: 1px solid rgba(220, 50, 50, 0.3);
+      border-radius: 8px;
+      color: #ff6b6b;
+      font-size: 14px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .center {
+      text-align: center;
+    }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #2a2a2a;
+      border-top-color: #ff4c00;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    #loading, #form-view, #success-view, #invalid-view {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+
+    <div id="loading" class="center">
+      <div class="spinner"></div>
+      <p style="color: #aaa;">Verifiserer lenken…</p>
+    </div>
+
+    <div id="form-view">
+      <h1>Nytt passord</h1>
+      <p class="subtitle">Velg et sterkt passord på minst 8 tegn.</p>
+      <div id="error" class="error"></div>
+      <form id="pw-form" novalidate>
+        <label for="password">Nytt passord</label>
+        <input id="password" type="password" placeholder="Minst 8 tegn" autocomplete="new-password" />
+        <label for="confirm">Bekreft passord</label>
+        <input id="confirm" type="password" placeholder="Gjenta passord" autocomplete="new-password" />
+        <button type="submit" id="submit-btn">Oppdater passord</button>
+      </form>
+    </div>
+
+    <div id="success-view" class="center">
+      <div class="icon">✅</div>
+      <h1>Passord oppdatert!</h1>
+      <p class="subtitle" style="margin-top: 12px;">Åpne appen og logg inn med ditt nye passord.</p>
+    </div>
+
+    <div id="invalid-view" class="center">
+      <div class="icon">⚠️</div>
+      <h1>Ugyldig lenke</h1>
+      <p class="subtitle" style="margin-top: 12px;">Lenken er utløpt eller allerede brukt. Be om en ny tilbakestillingslenke i appen.</p>
+    </div>
+
+  </div>
+
+  <script>
+    var SUPABASE_URL     = 'https://fxufwrmdysspmkrmdfsc.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4dWZ3cm1keXNzcG1rcm1kZnNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4NzA4MzMsImV4cCI6MjA5MDQ0NjgzM30.YbURfM4SQ0rILajX0rzQo0m8fh90pl3MxLl6bOscZ24';
+
+    function show(id) {
+      ['loading', 'form-view', 'success-view', 'invalid-view'].forEach(function(i) {
+        document.getElementById(i).style.display = (i === id) ? 'block' : 'none';
+      });
+    }
+
+    function showError(msg) {
+      var el = document.getElementById('error');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    show('loading');
+
+    var client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function init() {
+      var params     = new URLSearchParams(window.location.search);
+      var tokenHash  = params.get('token_hash');
+      var type       = params.get('type');
+
+      // Also support legacy ?code= param (PKCE flow)
+      var code = params.get('code');
+
+      if (tokenHash && type === 'recovery') {
+        // Standard Supabase recovery flow using token_hash
+        var result = await client.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: 'recovery',
+        });
+        if (result.error) {
+          show('invalid-view');
+        } else {
+          show('form-view');
+        }
+      } else if (code) {
+        // PKCE code flow fallback
+        var result = await client.auth.exchangeCodeForSession(code);
+        if (result.error) {
+          show('invalid-view');
+        } else {
+          show('form-view');
+        }
+      } else {
+        show('invalid-view');
+      }
+    }
+
+    document.getElementById('pw-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var password = document.getElementById('password').value;
+      var confirm  = document.getElementById('confirm').value;
+      var btn      = document.getElementById('submit-btn');
+
+      document.getElementById('error').style.display = 'none';
+
+      if (password.length < 8) {
+        showError('Passordet må være minst 8 tegn.');
+        return;
+      }
+      if (password !== confirm) {
+        showError('Passordene stemmer ikke overens.');
+        return;
+      }
+
+      btn.disabled    = true;
+      btn.textContent = 'Oppdaterer…';
+
+      var result = await client.auth.updateUser({ password: password });
+
+      if (result.error) {
+        showError('Noe gikk galt: ' + result.error.message);
+        btn.disabled    = false;
+        btn.textContent = 'Oppdater passord';
+      } else {
+        show('success-view');
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
